@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ícones — Phosphor + Tabler</title>
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<style>
+  :root{
+    --bg:#ffffff; --panel:#f6f7f9; --line:#e4e7ec; --ink:#1d2433; --muted:#667085;
+    --accent:#1d4e96; --accent-ink:#ffffff; --cell:#ffffff; --cell-hover:#eef2fb;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#12161d; --panel:#1a2029; --line:#2a323d; --ink:#e6e9ef; --muted:#98a2b3;
+      --accent:#3b82f6; --cell:#1a2029; --cell-hover:#232c38; }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    color:var(--ink);background:var(--bg);display:flex;flex-direction:column}
+  header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 12px 8px}
+  .search{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);
+    color:var(--ink);font-size:13px;outline:none}
+  .search:focus{border-color:var(--accent)}
+  .row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+  .row label{font-size:11px;color:var(--muted);font-weight:600}
+  select,.sizebox{padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--ink);font-size:12px}
+  .sizebox{width:60px}
+  .swatches{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+  .sw{width:20px;height:20px;border-radius:5px;border:1px solid rgba(0,0,0,.15);cursor:pointer;position:relative}
+  .sw.active{outline:2px solid var(--accent);outline-offset:1px}
+  .sw.custom{display:grid;place-items:center;font-size:11px;background:var(--panel);color:var(--muted)}
+  input[type=color]{position:absolute;inset:0;opacity:0;cursor:pointer}
+  .status{font-size:11px;color:var(--muted);min-height:14px;margin-top:7px}
+  main{flex:1;overflow:auto;padding:8px 10px 40px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px}
+  .cell{aspect-ratio:1;border:1px solid var(--line);border-radius:9px;background:var(--cell);
+    display:grid;place-items:center;cursor:pointer;position:relative;overflow:hidden;transition:.08s}
+  .cell:hover{background:var(--cell-hover);border-color:var(--accent)}
+  .cell svg{width:58%;height:58%;display:block}
+  .cell .src{position:absolute;bottom:2px;left:3px;font-size:8px;font-weight:700;color:var(--muted);opacity:.5;letter-spacing:.5px}
+  .cell:hover .src{opacity:.9}
+  .cell .nm{position:absolute;top:2px;left:0;right:16px;text-align:left;padding-left:4px;font-size:8px;color:var(--muted);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0}
+  .cell:hover .nm{opacity:1}
+  .cell .cp{position:absolute;top:2px;right:2px;width:16px;height:16px;border-radius:5px;background:rgba(0,0,0,.06);
+    display:none;place-items:center;font-size:10px;color:var(--muted)}
+  .cell:hover .cp{display:grid}
+  .cell .cp:hover{background:var(--accent);color:#fff}
+  .more{margin:12px auto;display:block;padding:8px 16px;border:1px solid var(--line);border-radius:8px;
+    background:var(--panel);color:var(--ink);cursor:pointer;font-weight:600}
+  .empty{color:var(--muted);text-align:center;padding:28px 8px;font-size:12px;grid-column:1/-1}
+  .toast{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);
+    padding:7px 14px;border-radius:20px;font-size:12px;font-weight:600;opacity:0;transition:.2s;pointer-events:none;z-index:20}
+  .toast.show{opacity:.95}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <div id="controls">
+    <input id="q" class="search" placeholder="Buscar em Phosphor + Tabler (ex.: shield, cloud, chart, aliança, ameaça…)" autocomplete="off" />
+    <div class="row">
+      <label>Estilo</label>
+      <select id="style"></select>
+      <label>Tam.</label>
+      <input id="size" class="sizebox" type="number" min="24" max="600" step="4" value="96" title="pontos" />
+      <div class="swatches" id="swatches" style="margin-left:auto"></div>
+    </div>
+    <div class="status" id="status">Carregando catálogos…</div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="grid" id="grid"></div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   CONFIG — para atualizar versões, mude só aqui.
+   ============================================================ */
+const CFG = {
+  tablerVer: "3.44.0",
+  phosphorVer: "2.1.1",
+  cdn: "https://cdn.jsdelivr.net/npm",
+  data: "https://data.jsdelivr.com/v1/packages/npm",
+  pageSize: 60
+};
+
+/* Paleta rápida. Troque pelos HEX da sua marca (Avanti / Live Ad) à vontade. */
+const PALETTE = ["#1d2433","#1d4e96","#0ea5e9","#12b3a6","#7c3aed","#e11d48","#f59e0b","#111827","#ffffff"];
+
+/* Estilo UNIFICADO. Cada opção mapeia para o peso do Phosphor (ph) e a variante do Tabler (tb).
+   O Tabler não tem os pesos finos do Phosphor, então cai para "outline" nesses casos. */
+const STYLES = [
+  {id:"regular", label:"Contorno",   ph:"regular", tb:"outline"},
+  {id:"fill",    label:"Preenchido", ph:"fill",    tb:"filled"},
+  {id:"bold",    label:"Negrito",    ph:"bold",    tb:"outline"},
+  {id:"thin",    label:"Fino",       ph:"thin",    tb:"outline"},
+  {id:"light",   label:"Leve",       ph:"light",   tb:"outline"},
+  {id:"duotone", label:"Duotone (Phosphor)", ph:"duotone", tb:"outline"}
+];
+
+/* Sinônimos PT→EN — mapeiam para nomes de ícones em inglês (cobrem os dois conjuntos) */
+const SYN = {
+  escudo:"shield",
+  cadeado:"lock",
+  chave:"key",
+  banco:"database",
+  usuario:"user",
+  usuarios:"users",
+  pessoa:"user",
+  pessoas:"users",
+  grafico:"chart",
+  engrenagem:"gear settings",
+  configuracao:"settings gear",
+  ajuste:"settings",
+  alerta:"alert warning",
+  erro:"x-circle alert",
+  sucesso:"check circle",
+  seta:"arrow",
+  casa:"home house",
+  telefone:"phone",
+  calendario:"calendar",
+  relogio:"clock",
+  pasta:"folder",
+  arquivo:"file",
+  lixeira:"trash",
+  buscar:"search magnifying",
+  olho:"eye",
+  foguete:"rocket",
+  raio:"lightning bolt",
+  estrela:"star",
+  coracao:"heart",
+  mapa:"map",
+  loja:"storefront shop",
+  carrinho:"shopping cart",
+  etiqueta:"tag",
+  filtro:"filter funnel",
+  robo:"robot",
+  cerebro:"brain",
+  chip:"cpu chip",
+  codigo:"code",
+  vpn:"shield-check lock",
+  api:"webhooks plug",
+  parceiro:"handshake users user-plus share-network",
+  parceria:"handshake users share-network link",
+  alianca:"handshake users link share-network",
+  canal:"share-network hierarchy sitemap git-branch",
+  distribuidor:"truck package buildings share-network",
+  revenda:"storefront building-store package tag",
+  fabricante:"building-factory factory buildings package",
+  vendor:"building-factory package buildings",
+  cadeia:"link git-commit arrows-right hierarchy",
+  valor:"coins diamond trophy",
+  funil:"funnel filter git-branch",
+  pipeline:"funnel git-branch flow route",
+  receita:"coins currency wallet cash",
+  faturamento:"coins currency receipt cash",
+  dinheiro:"coins currency wallet cash",
+  meta:"target flag crosshair",
+  objetivo:"target flag crosshair",
+  alvo:"target crosshair",
+  crescimento:"trending-up chart-line rocket plant",
+  transformacao:"arrows-clockwise recycle refresh transform",
+  portfolio:"briefcase folders stack package",
+  estrategia:"chess compass target strategy",
+  roadmap:"route map road flag",
+  inovacao:"lightbulb bulb sparkle flask",
+  eficiencia:"gauge speedometer bolt timer",
+  produtividade:"gauge checklist timer rocket",
+  escala:"arrows-out expand stack resize",
+  risco:"alert warning shield exclamation",
+  auditoria:"clipboard-check file-check checklist certificate",
+  conformidade:"shield-check certificate checklist badge",
+  compliance:"shield-check certificate checklist gavel",
+  lgpd:"shield-lock certificate gavel",
+  ameaca:"bug virus alert crosshair",
+  ataque:"crosshair target bug alert",
+  defesa:"shield shield-check umbrella",
+  protecao:"shield shield-check umbrella",
+  seguranca:"shield shield-check shield-lock",
+  ciberseguranca:"shield shield-check shield-lock lock",
+  cyber:"shield shield-lock lock bug",
+  phishing:"fish mail alert bug",
+  malware:"bug virus skull",
+  ransomware:"lock bug virus",
+  firewall:"wall flame shield fire",
+  endpoint:"devices desktop laptop cpu",
+  dispositivo:"devices device-desktop laptop cpu",
+  rede:"network wifi share-network router",
+  conexao:"plugs-connected plug-connected link wifi",
+  nuvem:"cloud server database",
+  servidor:"server database hard-drives stack",
+  datacenter:"server database buildings stack",
+  identidade:"identification fingerprint user-circle badge",
+  acesso:"key fingerprint user-check",
+  autenticacao:"fingerprint key password",
+  criptografia:"key shield-check binary",
+  monitoramento:"activity pulse gauge radar",
+  observabilidade:"activity pulse chart-line gauge",
+  deteccao:"radar magnifying crosshair scan",
+  resposta:"siren bell first-aid lifebuoy",
+  incidente:"siren alert bell warning",
+  soc:"shield radar activity monitor",
+  siem:"shield radar activity chart",
+  integracao:"plugs-connected webhooks git-merge puzzle",
+  automacao:"robot gear cpu arrows-clockwise",
+  ia:"robot brain cpu sparkle",
+  inteligencia:"brain robot cpu sparkle",
+  aprendizado:"brain cpu network sparkle",
+  visao:"eye camera aperture scan",
+  streaming:"broadcast wifi cast antenna",
+  transmissao:"broadcast antenna wifi signal",
+  anuncio:"megaphone monitor-play target",
+  publicidade:"megaphone target",
+  propaganda:"megaphone target",
+  marca:"trademark copyright badge palette",
+  campanha:"megaphone rocket target flag",
+  midia:"photo video film image",
+  metrica:"gauge chart activity percent",
+  kpi:"gauge chart trending percent",
+  indicador:"gauge chart trending activity",
+  dashboard:"dashboard gauge layout squares",
+  painel:"dashboard gauge layout squares",
+  relatorio:"report file-text chart-bar clipboard",
+  apresentacao:"presentation projector slideshow screen",
+  slide:"presentation slideshow projector",
+  proposta:"file-text receipt clipboard quote",
+  orcamento:"receipt file-text calculator invoice",
+  contrato:"file-text signature file-certificate gavel",
+  assinatura:"signature certificate seal license",
+  negociacao:"handshake coins scale messages",
+  cliente:"user users user-circle address-book",
+  mercado:"chart-line storefront globe buildings",
+  concorrente:"chess flag target trophy",
+  competicao:"chess trophy medal flag",
+  diferencial:"star trophy medal sparkle",
+  vantagem:"trophy medal award crown",
+  roi:"trending-up chart-line coins percent",
+  retorno:"trending-up chart-line coins arrow-back-up",
+  lancamento:"rocket package flag sparkle",
+  produto:"package cube tag",
+  equipe:"users user hierarchy id-badge",
+  time:"users user hierarchy",
+  lideranca:"crown star hierarchy chess-king",
+  gestao:"chart-bar clipboard hierarchy briefcase",
+  reuniao:"calendar users video presentation",
+  agenda:"calendar clock notebook checklist",
+  email:"envelope mail paper-plane at",
+  mensagem:"chat messages paper-plane envelope",
+  comunicacao:"chat broadcast megaphone messages",
+  suporte:"headset lifebuoy headphones question",
+  atendimento:"headset headphones chat phone",
+  prazo:"clock hourglass timer alarm",
+  urgencia:"alarm siren clock warning",
+  documento:"file-text folder paperclip files",
+  certificado:"certificate seal medal",
+  regiao:"map-pin map globe world",
+  latam:"globe map world map-pin",
+  global:"globe world planet map",
+  local:"map-pin map navigation compass",
+  fluxo:"flow arrows-right git-branch sitemap",
+  processo:"arrows-clockwise git-branch route sitemap",
+  workflow:"flow git-branch route sitemap",
+  decisao:"git-branch arrows-split signpost scale",
+  escalar:"arrows-out expand stack trending-up",
+  vulnerabilidade:"bug shield-off alert",
+  patch:"shield-check bandaid puzzle wrench",
+  backup:"database cloud-arrow copy archive",
+  recuperacao:"arrow-back-up refresh restore history",
+  governanca:"scale clipboard-check hierarchy gavel",
+  auditor:"clipboard-check magnifying file-check checklist"
+};
+
+const state = { style:"regular", color:PALETTE[1], size:96, q:"", offset:0, results:[], hostReady:false };
+const cache = new Map();                 // key lib:variant:name -> svg (currentColor)
+const CAT = { phosphor:[], tabler:[], all:[] };
+
+/* ---------- Office ---------- */
+Office.onReady(info => {
+  state.hostReady = (info && info.host === Office.HostType.PowerPoint);
+  buildSwatches();
+  buildStyleSelect();
+  wireUI();
+  loadCatalogs();
+});
+
+/* ---------- UI construção ---------- */
+function buildSwatches(){
+  const box = document.getElementById("swatches"); box.innerHTML="";
+  PALETTE.forEach(c=>{
+    const el=document.createElement("div");
+    el.className="sw"+(c===state.color?" active":"");
+    el.style.background=c; el.title=c; el.dataset.c=c;
+    el.onclick=()=>setColor(c);
+    box.appendChild(el);
+  });
+  const custom=document.createElement("label");
+  custom.className="sw custom"; custom.title="Cor personalizada"; custom.textContent="+";
+  const inp=document.createElement("input"); inp.type="color"; inp.value=state.color;
+  inp.oninput=e=>setColor(e.target.value,true);
+  custom.appendChild(inp); box.appendChild(custom);
+}
+function setColor(c, fromPicker){
+  state.color=c;
+  document.querySelectorAll(".sw").forEach(s=>s.classList.toggle("active", s.dataset.c===c));
+  if(fromPicker) document.querySelectorAll(".sw").forEach(s=>s.classList.remove("active"));
+  retintVisible();
+}
+function buildStyleSelect(){
+  const sel=document.getElementById("style"); sel.innerHTML="";
+  STYLES.forEach(s=>{ const o=document.createElement("option"); o.value=s.id; o.textContent=s.label; sel.appendChild(o); });
+  sel.value=state.style;
+}
+function wireUI(){
+  let deb;
+  document.getElementById("q").oninput=e=>{ state.q=e.target.value; clearTimeout(deb); deb=setTimeout(runSearch,140); };
+  document.getElementById("style").onchange=e=>{ state.style=e.target.value; runSearch(); };
+  document.getElementById("size").onchange=e=>{ state.size=Math.max(24,Math.min(600,+e.target.value||96)); };
+}
+
+/* ---------- Catálogos ---------- */
+async function loadCatalogs(){
+  // Phosphor: nomes via API de dados do jsDelivr (assets/regular)
+  try{
+    const pd = await fetch(`${CFG.data}/@phosphor-icons/core@${CFG.phosphorVer}`).then(r=>r.json());
+    const names=[];
+    (function walk(files,prefix){ for(const f of files){
+      if(f.type==="directory") walk(f.files||[], prefix+f.name+"/");
+      else if(prefix==="assets/regular/" && f.name.endsWith(".svg")) names.push(f.name.slice(0,-4));
+    }})(pd.files,"");
+    CAT.phosphor = names.map(n=>({name:n, lib:"phosphor", styles:["regular","thin","light","bold","fill","duotone"], hay:n.replace(/-/g," ")}));
+  }catch(e){ CAT.phosphor = FALLBACK.phosphor.map(n=>({name:n, lib:"phosphor", styles:["regular","fill","bold","thin","light","duotone"], hay:n.replace(/-/g," ")})); }
+
+  // Tabler: icons.json (nome, categoria, estilos). Tags são ruído -> não entram na busca.
+  try{
+    const tj = await fetch(`${CFG.cdn}/@tabler/icons@${CFG.tablerVer}/icons.json`).then(r=>r.json());
+    CAT.tabler = Object.values(tj).map(o=>({
+      name:o.name, lib:"tabler",
+      styles:Object.keys(o.styles||{outline:1}),
+      hay:(o.name+" "+(o.category||"")).toLowerCase()
+    }));
+  }catch(e){ CAT.tabler = FALLBACK.tabler.map(n=>({name:n, lib:"tabler", styles:["outline","filled"], hay:n})); }
+
+  CAT.all = CAT.phosphor.concat(CAT.tabler);
+  setStatus(`${CAT.all.length} ícones (${CAT.phosphor.length} Phosphor · ${CAT.tabler.length} Tabler)`
+    + (state.hostReady? "" : " · abra no PowerPoint p/ inserir"));
+  runSearch();
+}
+
+/* ---------- Busca (UNIFICADA) ---------- */
+function norm(s){ return (s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""); }
+const STOP=new Set("de da do das dos e ou a o as os um uma para por com sem em no na nos nas the of to in and for with".split(" "));
+function expandQuery(q){
+  const toks=norm(q).trim().split(/\s+/).filter(t=>t && !STOP.has(t));
+  const out=[];
+  toks.forEach(t=>{
+    const hit = SYN[t] || SYN[t.replace(/s$/,"")] || SYN[t.replace(/es$/,"")];
+    if(hit) out.push(...hit.split(" "));
+    if(t.length>=3) out.push(t);      // token cru só conta com 3+ chars (evita "de","a"...)
+  });
+  return [...new Set(out)];
+}
+function runSearch(){
+  const terms=expandQuery(state.q);
+  let res = !terms.length ? CAT.all : CAT.all.filter(it=> terms.some(t=> it.hay.includes(t)));
+  const rank = terms.length
+    ? n=> terms.some(t=>n===t)?0 : terms.some(t=>n.startsWith(t))?1 : 2
+    : ()=>0;
+  const libp={phosphor:0, tabler:1};    // empate: Phosphor primeiro (é o seu primário), Tabler logo em seguida
+  res = res.slice().sort((a,b)=> rank(a.name)-rank(b.name) || libp[a.lib]-libp[b.lib] || a.name.length-b.name.length);
+  state.results=res; state.offset=0;
+  document.getElementById("grid").innerHTML="";
+  const old=document.getElementById("moreBtn"); if(old) old.remove();
+  renderPage();
+}
+function renderPage(){
+  const grid=document.getElementById("grid");
+  const slice=state.results.slice(state.offset, state.offset+CFG.pageSize);
+  if(state.offset===0 && slice.length===0){
+    grid.innerHTML=`<div class="empty">Nada encontrado para “${escapeHtml(state.q)}”.</div>`;
+    return;
+  }
+  slice.forEach(it=>grid.appendChild(makeCell(it)));
+  state.offset += slice.length;
+  const old=document.getElementById("moreBtn"); if(old) old.remove();
+  if(state.offset < state.results.length){
+    const b=document.createElement("button"); b.id="moreBtn"; b.className="more";
+    b.textContent=`Carregar mais (${state.results.length-state.offset} restantes)`;
+    b.onclick=()=>{ b.remove(); renderPage(); };
+    grid.after(b);
+  }
+}
+
+/* ---------- Célula + lazy load ---------- */
+const io = new IntersectionObserver(entries=>{
+  entries.forEach(en=>{ if(en.isIntersecting){ io.unobserve(en.target); fillCell(en.target); } });
+},{root:document.getElementById("main"), rootMargin:"120px"});
+
+function makeCell(item){
+  const c=document.createElement("div");
+  c.className="cell";
+  c.title=`${item.name} · ${item.lib==="phosphor"?"Phosphor":"Tabler"}`;
+  c._item=item;
+  c.innerHTML=`<div class="nm">${item.name}</div>`
+            + `<span class="src">${item.lib==="phosphor"?"P":"T"}</span>`
+            + `<div class="cp" title="Copiar SVG">⧉</div>`;
+  c.onclick=e=>{ if(e.target.classList.contains("cp")) return; onInsert(item); };
+  c.querySelector(".cp").onclick=e=>{ e.stopPropagation(); onCopy(item); };
+  io.observe(c);
+  return c;
+}
+async function fillCell(cell){
+  const item=cell._item;
+  try{
+    const svg=await getSvg(item);
+    const holder=document.createElement("div");
+    holder.innerHTML=tint(svg,state.color);
+    cell.insertBefore(holder.firstElementChild, cell.firstChild);
+  }catch(e){ /* silencioso */ }
+}
+function retintVisible(){
+  document.querySelectorAll("#grid .cell").forEach(cell=>{
+    const item=cell._item, old=cell.querySelector("svg");
+    if(!item || !old || !cache.has(key(item))) return;
+    const holder=document.createElement("div");
+    holder.innerHTML=tint(cache.get(key(item)),state.color);
+    cell.replaceChild(holder.firstElementChild, old);
+  });
+}
+
+/* ---------- Fetch + recolor (por ícone: sabe de qual biblioteca vem) ---------- */
+function currentStyle(){ return STYLES.find(s=>s.id===state.style) || STYLES[0]; }
+function variantFor(item){
+  const s=currentStyle();
+  if(item.lib==="phosphor") return s.ph;
+  if(s.tb==="filled" && !(item.styles||[]).includes("filled")) return "outline"; // Tabler sem filled -> outline
+  return s.tb;
+}
+function key(item){ return `${item.lib}:${variantFor(item)}:${item.name}`; }
+function urlFor(item){
+  const v=variantFor(item);
+  if(item.lib==="tabler") return `${CFG.cdn}/@tabler/icons@${CFG.tablerVer}/icons/${v}/${item.name}.svg`;
+  const file = v==="regular" ? `${item.name}.svg` : `${item.name}-${v}.svg`;
+  return `${CFG.cdn}/@phosphor-icons/core@${CFG.phosphorVer}/assets/${v}/${file}`;
+}
+async function getSvg(item){
+  const k=key(item);
+  if(cache.has(k)) return cache.get(k);
+  const svg=await fetch(urlFor(item)).then(r=>{ if(!r.ok) throw new Error(r.status); return r.text(); });
+  cache.set(k,svg);
+  return svg;
+}
+function tint(svg,color){ return svg.replace(/currentColor/g, color); }
+
+/* ---------- Inserção no slide ---------- */
+async function onInsert(item){
+  if(!state.hostReady){ toast("Abra o painel dentro do PowerPoint para inserir."); return; }
+  let svg;
+  try{ svg=tint(await getSvg(item), state.color); }
+  catch(e){ toast("Falha ao baixar o ícone."); return; }
+  const sizePt=state.size;
+  const XmlSvg=Office.CoercionType.XmlSvg;
+  const done=()=>toast("Inserido ✓");
+  const tryPng=()=> rasterizeInsert(svg,sizePt).then(done).catch(()=>toast("Não foi possível inserir."));
+  if(XmlSvg){
+    Office.context.document.setSelectedDataAsync(svg,
+      { coercionType:XmlSvg, imageWidth:sizePt, imageHeight:sizePt },
+      r=>{ if(r.status===Office.AsyncResultStatus.Succeeded) done(); else tryPng(); });
+  } else { tryPng(); }
+}
+function sizeSvg(svg,px){
+  // WebKit (PowerPoint no Mac) exige width/height explícitos para rasterizar em canvas
+  return svg.replace(/<svg([^>]*?)>/, (m,a)=>{
+    a=a.replace(/\s(width|height)="[^"]*"/g,"");
+    return `<svg${a} width="${px}" height="${px}">`;
+  });
+}
+function rasterizeInsert(svg,sizePt){
+  return new Promise((resolve,reject)=>{
+    const px=Math.max(256, Math.round(sizePt*4));
+    const sized=sizeSvg(svg,px);
+    const img=new Image(); img.width=px; img.height=px;
+    const blob=new Blob([sized],{type:"image/svg+xml;charset=utf-8"});
+    const url=URL.createObjectURL(blob);
+    img.onload=()=>{
+      const cv=document.createElement("canvas"); cv.width=px; cv.height=px;
+      cv.getContext("2d").drawImage(img,0,0,px,px);
+      URL.revokeObjectURL(url);
+      const b64=cv.toDataURL("image/png").split(",")[1];
+      Office.context.document.setSelectedDataAsync(b64,
+        { coercionType:Office.CoercionType.Image, imageWidth:sizePt, imageHeight:sizePt },
+        r=> r.status===Office.AsyncResultStatus.Succeeded ? resolve() : reject(r.error));
+    };
+    img.onerror=()=>{ URL.revokeObjectURL(url); reject(new Error("svg load")); };
+    img.src=url;
+  });
+}
+async function onCopy(item){
+  let svg;
+  try{ svg=tint(await getSvg(item), state.color); }
+  catch(e){ toast("Falha ao baixar o ícone."); return; }
+  try{
+    if(navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(svg);
+    else throw 0;
+    toast("SVG copiado ✓");
+  }catch(e){
+    try{ // fallback WebKit dentro do gesto de clique
+      const ta=document.createElement("textarea"); ta.value=svg;
+      ta.style.position="fixed"; ta.style.opacity="0"; document.body.appendChild(ta);
+      ta.focus(); ta.select(); const ok=document.execCommand("copy");
+      document.body.removeChild(ta); toast(ok?"SVG copiado ✓":"Não foi possível copiar.");
+    }catch(_){ toast("Não foi possível copiar."); }
+  }
+}
+
+/* ---------- utils ---------- */
+function setStatus(t){ document.getElementById("status").textContent=t; }
+function escapeHtml(s){ return (s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+let toastT;
+function toast(msg){ const t=document.getElementById("toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("show"),1600); }
+
+/* ---------- Fallback mínimo caso os catálogos não carreguem ---------- */
+const FALLBACK = {
+  phosphor:["shield","shield-check","lock","lock-key","key","cloud","cloud-check","database","server","hard-drives",
+    "wifi-high","globe","link","plugs-connected","user","users","user-circle","identification-card","chart-line",
+    "chart-bar","chart-pie-slice","presentation-chart","currency-dollar","coins","wallet","gear","gear-six","sliders",
+    "warning","warning-circle","check-circle","x-circle","bug","fingerprint","eye","target","crosshair",
+    "rocket","lightning","cpu","code","terminal","robot","brain","envelope","phone","calendar","clock","folder",
+    "file","trash","magnifying-glass","house","storefront","shopping-cart","tag","funnel","map-pin","stack","cube"],
+  tabler:["shield","shield-check","shield-lock","lock","key","cloud","cloud-check","database","server","server-2",
+    "wifi","world","link","plug-connected","user","users","user-circle","id","chart-line","chart-bar","chart-pie",
+    "presentation","currency-dollar","coins","wallet","settings","adjustments","alert-triangle","alert-circle",
+    "circle-check","circle-x","bug","fingerprint","eye","target","crosshair","rocket","bolt","cpu","code",
+    "terminal","robot","brain","mail","phone","calendar","clock","folder","file","trash","search","home","building-store",
+    "shopping-cart","tag","filter","map-pin","stack-2","cube"]
+};
+</script>
+</body>
+</html>

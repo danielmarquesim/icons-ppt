@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ATENÇÃO: troque TODAS as ocorrências de
+      https://SEU-USUARIO.github.io/ppt-icones
+  pela URL onde você publicar os arquivos (ver README).
+  Ex.: https://danielsilva.github.io/ppt-icones
+-->
+<OfficeApp
+  xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0"
+  xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides"
+  xsi:type="TaskPaneApp">
+
+  <Id>a89be466-e9ef-420c-9dd6-25c340d44a12</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>Daniel</ProviderName>
+  <DefaultLocale>pt-BR</DefaultLocale>
+  <DisplayName DefaultValue="Ícones — Phosphor + Tabler" />
+  <Description DefaultValue="Busca única em Phosphor + Tabler e insere o ícone SVG direto no slide, já na cor escolhida." />
+  <IconUrl DefaultValue="https://SEU-USUARIO.github.io/ppt-icones/assets/icon-32.png" />
+  <HighResolutionIconUrl DefaultValue="https://SEU-USUARIO.github.io/ppt-icones/assets/icon-80.png" />
+  <SupportUrl DefaultValue="https://SEU-USUARIO.github.io/ppt-icones/" />
+
+  <Hosts>
+    <Host Name="Presentation" />
+  </Hosts>
+
+  <DefaultSettings>
+    <SourceLocation DefaultValue="https://SEU-USUARIO.github.io/ppt-icones/taskpane.html" />
+  </DefaultSettings>
+
+  <Permissions>ReadWriteDocument</Permissions>
+
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Hosts>
+      <Host xsi:type="Presentation">
+        <DesktopFormFactor>
+          <ExtensionPoint xsi:type="PrimaryCommandSurface">
+            <OfficeTab id="TabHome">
+              <Group id="IconsInserter.Group">
+                <Label resid="Group.Label" />
+                <Icon>
+                  <bt:Image size="16" resid="Icon.16" />
+                  <bt:Image size="32" resid="Icon.32" />
+                  <bt:Image size="80" resid="Icon.80" />
+                </Icon>
+                <Control xsi:type="Button" id="IconsInserter.Open">
+                  <Label resid="Open.Label" />
+                  <Supertip>
+                    <Title resid="Open.Label" />
+                    <Description resid="Open.Tip" />
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.16" />
+                    <bt:Image size="32" resid="Icon.32" />
+                    <bt:Image size="80" resid="Icon.80" />
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>IconsInserter.Taskpane</TaskpaneId>
+                    <SourceLocation resid="Taskpane.Url" />
+                  </Action>
+                </Control>
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
+        </DesktopFormFactor>
+      </Host>
+    </Hosts>
+
+    <Resources>
+      <bt:Images>
+        <bt:Image id="Icon.16" DefaultValue="https://SEU-USUARIO.github.io/ppt-icones/assets/icon-16.png" />
+        <bt:Image id="Icon.32" DefaultValue="https://SEU-USUARIO.github.io/ppt-icones/assets/icon-32.png" />
+        <bt:Image id="Icon.80" DefaultValue="https://SEU-USUARIO.github.io/ppt-icones/assets/icon-80.png" />
+      </bt:Images>
+      <bt:Urls>
+        <bt:Url id="Taskpane.Url" DefaultValue="https://SEU-USUARIO.github.io/ppt-icones/taskpane.html" />
+      </bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="Group.Label" DefaultValue="Ícones" />
+        <bt:String id="Open.Label" DefaultValue="Buscar ícones" />
+      </bt:ShortStrings>
+      <bt:LongStrings>
+        <bt:String id="Open.Tip" DefaultValue="Abrir o painel de busca de ícones Phosphor e Tabler." />
+      </bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
+</OfficeApp>
